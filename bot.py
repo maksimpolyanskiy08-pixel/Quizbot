@@ -177,7 +177,8 @@ async def send_question(bot: Bot, chat_id: int, user_id: int):
 
     opts = list(q.options)
     random.shuffle(opts)
-    lines = "\n".join(f"{esc(t)}" for _, t in opts)
+    # буквы ставим прямо в текст, чтобы варианты не сливались
+    lines = "\n".join(f"<b>{LETTER_KEYS[i]})</b> {esc(t)}" for i, (_, t) in enumerate(opts))
     head = f"<b>Вопрос {idx}/{total}</b>"
     if s["topic_no"] is None:
         head += f" · тема {q.topic_no}"
@@ -221,6 +222,12 @@ async def on_answer(cb: CallbackQuery):
         await cb.answer("Тест не активен", show_alert=False)
         return
     chosen_key, chosen_text = shown[idx]
+    # буква, под которой вариант показан в тексте вопроса, и буква верного варианта
+    # (варианты перемешиваются, поэтому буквы берём из порядка отображения, а не из файла)
+    shown_letter = LETTER_KEYS[idx] if idx < len(LETTER_KEYS) else "?"
+    right_idx = next(i for i, (k, _) in enumerate(shown) if k == q.answer)
+    right_letter = LETTER_KEYS[right_idx] if right_idx < len(LETTER_KEYS) else "?"
+    right_text = shown[right_idx][1]
     correct = chosen_key == q.answer
     db.log_attempt(user_id, q, correct, chosen_key)
     errors_before = json.loads(s["first_try_errors"])
@@ -231,7 +238,8 @@ async def on_answer(cb: CallbackQuery):
         first = 0 if q.id in errors_before else 1
         db.save_state(user_id, queue=queue, asked=s["asked"] + 1,
                       correct=s["correct"] + 1, first_ok=s["first_ok"] + first, current=None)
-        text = f"{verdict_line(True)}\n\n<b>{esc(q.text)}</b>\n\nВерный ответ: <b>{q.answer}) {esc(q.answer_text)}</b>"
+        text = (f"{verdict_line(True)}\n\n<b>{esc(q.text)}</b>\n\n"
+                f"Верный ответ: <b>{right_letter}) {esc(right_text)}</b>")
         if queue:
             text += f"\n\nОсталось в очереди: <b>{len(queue)}</b>"
             await safe_edit(cb.message, text)
@@ -251,8 +259,8 @@ async def on_answer(cb: CallbackQuery):
         db.save_state(user_id, queue=queue, asked=s["asked"] + 1, wrong=s["wrong"] + 1,
                       first_try_errors=errors, current=None)
         text = (f"{verdict_line(False)}\n\n<b>{esc(q.text)}</b>\n\n"
-                f"Вы ответили: {esc(chosen_text)}\n"
-                f"Верный ответ: <b>{q.answer}) {esc(q.answer_text)}</b>\n\n"
+                f"Вы ответили: <b>{shown_letter})</b> {esc(chosen_text)}\n"
+                f"Верный ответ: <b>{right_letter}) {esc(right_text)}</b>\n\n"
                 f"❓ Этот вопрос вернётся через {inserted_at} вопрос(а/ов).")
         try:
             await safe_edit(cb.message, text)
