@@ -1,0 +1,25 @@
+# Деплой на Render.com (бесплатный план).
+# 1) залейте проект в GitHub, 2) в Render: New -> Blueprint -> выберите репозиторий.
+services:
+  - type: web
+    name: quizbot-trauma
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: BOT_TOKEN
+        sync: false            # впишете в панели Render
+      - key: ADMIN_IDS
+        sync: false
+      - key: MODE
+        value: webhook
+      - key: WEBHOOK_PATH
+        value: /webhook
+      - key: BOT_TITLE
+        value: Травматология и ортопедия — тренажёр
+      - key: DB_PATH
+        value: /data/quizbot.db
+    disk:                      # постоянный диск (на free-плане Render может быть недоступен)
+      name: quizbot-data
+      mountPath: /data
+      sizeGB: 1
